@@ -4,7 +4,7 @@ from time import sleep
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from ai_agents import place_bets_for_match, settle_bets
+from ai_agents import LLMAuthError, place_bets_for_match, settle_bets
 from config import LEAGUES
 from database import get_bettable_matches, get_state, save_matches, set_state
 from fetcher import fetch_matches
@@ -53,6 +53,8 @@ def update_matches():
         for match in with_odds:
             try:
                 place_bets_for_match(match)
+            except LLMAuthError:
+                raise  # stop betting and fail the run so the broken key gets noticed
             except Exception as e:
                 print(f"Betting failed for match {match['match_id']}: {e}")
     finally:

@@ -196,6 +196,10 @@ AGENT_NAMES = [agent["name"] for agent in AGENTS]
 _groq_client = None
 
 
+class LLMAuthError(RuntimeError):
+    """The LLM provider rejected the API key (expired, revoked or missing)."""
+
+
 def _ask_llm(messages):
     global _groq_client
     if AI_PROVIDER == "groq":
@@ -359,6 +363,9 @@ def place_bets_for_match(match):
                     break
                 print(f"{agent['name']}: invalid response on attempt {attempt}, retrying...")
             except Exception as e:
+                if getattr(e, "status_code", None) in (401, 403):
+                    # A bad API key fails for every agent and match; retrying only wastes time.
+                    raise LLMAuthError(f"LLM provider rejected the API key: {e}") from e
                 print(f"{agent['name']}: error on attempt {attempt}: {e}")
             time.sleep(2 * attempt)
 
