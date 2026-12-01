@@ -34,7 +34,8 @@ LEAGUES = {
 AI_PROVIDER = (os.getenv("AI_PROVIDER") or os.getenv("API_PROVIDER") or "groq").strip().lower()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_MODEL = "llama-3.3-70b-versatile"
+# Groq retires models from time to time; override with GROQ_MODEL in .env if this one disappears.
+GROQ_MODEL = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
 
 OLLAMA_MODEL = "llama3.2"
 

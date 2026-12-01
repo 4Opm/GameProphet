@@ -197,7 +197,14 @@ _groq_client = None
 
 
 class LLMAuthError(RuntimeError):
-    """The LLM provider rejected the API key (expired, revoked or missing)."""
+    """The LLM provider rejected the API key or the model no longer exists."""
+
+
+def _groq_reasoning_options():
+    # gpt-oss models think before answering; keep it short and leave the thinking out of the reply.
+    if GROQ_MODEL.startswith("openai/gpt-oss"):
+        return {"reasoning_effort": "low", "include_reasoning": False}
+    return {}
 
 
 def _ask_llm(messages):
@@ -210,7 +217,9 @@ def _ask_llm(messages):
             model=GROQ_MODEL,
             messages=messages,
             temperature=0.7,
-            max_tokens=200,
+            # Reasoning models spend hidden tokens before answering, so leave room for them.
+            max_tokens=1024,
+            **_groq_reasoning_options(),
         )
         return response.choices[0].message.content or ""
 
@@ -296,6 +305,11 @@ def get_agent_prediction(agent, match, match_info=None):
 
 _FIELD_RE = re.compile(r"^[\s*_#>-]*(PREDICTION|STAKE_PCT|STAKE|REASONING)[\s*_]*[:=][\s*_]*(.*)$", re.IGNORECASE)
 _NUMBER_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+# Some models put all fields on one line: "PREDICTION: DRAW, STAKE_PCT: 0, REASONING: skip".
+_INLINE_FIELD_RE = re.compile(r"[,;|]?[ \t]*(?=[*_]*[ \t]*\b(?:STAKE_PCT|STAKE|REASONING)\b[ \t*_]*[:=])", re.IGNORECASE)
+# Fancy dashes and non-breaking spaces from the model, replaced with plain ASCII.
+_TYPOGRAPHY = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-",
+                             "\u00a0": " ", "\u202f": " ", "\u2009": " "})
 _ALIASES = {
     "1": "HOME", "HOME TEAM": "HOME", "HOME_TEAM": "HOME",
     "X": "DRAW", "TIE": "DRAW",
@@ -317,7 +331,11 @@ def parse_prediction(response_text):
     """Parse the LLM answer. Tolerates markdown (**PREDICTION:**), lowercase, '%' signs etc."""
     result = {"prediction": None, "stake_pct": None, "reasoning": None}
 
-    for line in (response_text or "").strip().splitlines():
+    text = (response_text or "").translate(_TYPOGRAPHY).strip()
+    if "\n" not in text:
+        text = _INLINE_FIELD_RE.sub("\n", text)
+
+    for line in text.splitlines():
         m = _FIELD_RE.match(line)
         if not m:
             continue
@@ -363,9 +381,10 @@ def place_bets_for_match(match):
                     break
                 print(f"{agent['name']}: invalid response on attempt {attempt}, retrying...")
             except Exception as e:
-                if getattr(e, "status_code", None) in (401, 403):
-                    # A bad API key fails for every agent and match; retrying only wastes time.
-                    raise LLMAuthError(f"LLM provider rejected the API key: {e}") from e
+                if getattr(e, "status_code", None) in (401, 403, 404):
+                    # A bad API key or a retired model fails for every agent and match;
+                    # retrying only wastes time.
+                    raise LLMAuthError(f"LLM provider rejected the request (check the API key and model): {e}") from e
                 print(f"{agent['name']}: error on attempt {attempt}: {e}")
             time.sleep(2 * attempt)
 

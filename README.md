@@ -13,7 +13,7 @@ Leagues: Premier League, Bundesliga, Serie A, La Liga.
 3. **Predictions.** For every upcoming match that has odds, each agent receives the odds, the league standings, goal averages and recent home/away form. It answers with `HOME`, `DRAW` or `AWAY` and a stake (0% means "skip").
 4. **Settlement.** Each agent has a fixed budget of **$1,000 per match**. When a match finishes, bets are settled using the stored odds, and the dashboard shows each agent's cumulative profit/loss, win rate and best streak.
 
-Predictions come from an LLM: [Groq](https://groq.com/) (`llama-3.3-70b-versatile`, free API key) or a local [Ollama](https://ollama.com/) model (`llama3.2`, no key needed).
+Predictions come from an LLM: [Groq](https://groq.com/) (`openai/gpt-oss-120b`, free API key) or a local [Ollama](https://ollama.com/) model (`llama3.2`, no key needed).
 
 ## The agents
 
@@ -97,6 +97,7 @@ All settings live in `.env` (see [`.env.example`](.env.example)):
 | `ODDS_API_KEY` | yes | The Odds API key |
 | `AI_PROVIDER` | no | `groq` (default) or `ollama` |
 | `GROQ_API_KEY` | with Groq | Groq API key |
+| `GROQ_MODEL` | no | Groq model (default `openai/gpt-oss-120b`); change it if Groq retires the model |
 | `SITE_URL` | no | Public URL used in sitemap/meta tags (default `http://localhost:5000`) |
 | `GA_MEASUREMENT_ID` | no | Google Analytics 4 ID; tracking is off when empty |
 | `DISABLE_SCHEDULER` | no | `1` runs only the website, without fetching data or placing bets |
